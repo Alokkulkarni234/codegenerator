@@ -3,11 +3,14 @@ import json
 import gradio as gr
 import os
 
-url = "http://localhost:11434/api/generate"
+OLLAMA_URL = os.environ.get("OLLAMA_URL","http:localhost:11434")
+url = f"{OLLAMA_URL}/api/generate"
 headers = {"Content-Type": "application/json"}
 history = []
 
 def generate_response(prompt):
+    if not prompt:
+        return ""
     history.append(prompt)
     final_prompt = "\n".join(history)
 
@@ -17,13 +20,16 @@ def generate_response(prompt):
         "stream": False
     }
 
-    response = requests.post(url, headers=headers, data=json.dumps(data))
 
+try:
+    response = requests.post(url, headers=headers, data=json.dumps(data)), timeout=30)
     if response.status_code == 200:
         data = response.json()
-        return data['response']
+        return data.get('response', str(data))
     else:
-        return f"Error: {response.text}"
+        return f"Error: {response.status_code}-{response.text}"
+except Exception as e:
+    return f"connection failed: {e}"
 
 # ------------------ CUSTOM TITLE CSS ------------------
 CSS = """
@@ -78,5 +84,7 @@ with gr.Blocks(css=CSS) as demo:
             btn.click(fn=generate_response, inputs=input_box, outputs=output_box)
 
 if __name__ == "__main__":
-    demo.launch()
+    port = int(os.inviron.get("PORT",7860))
+    demo.launch(server_name="0.0.0.0",server_port=port, show_error=True)
+
 
